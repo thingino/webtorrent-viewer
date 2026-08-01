@@ -54,7 +54,9 @@ jobs:
 
             const html = readFileSync("web/share.html", "utf8");
             const refs = [...html.matchAll(/(?:href|src)="(?!data:|https?:|#)([^"]+)"/g)].map((m) => m[1]);
-            const missing = refs.filter((r) => !existsSync("web/" + r));
+            /* The font preloads carry the cache-busting query the CSS uses;
+               strip query and fragment before asking the filesystem. */
+            const missing = refs.filter((r) => !existsSync("web/" + r.split(/[?#]/)[0]));
             if (missing.length) throw new Error("share.html references missing files: " + missing.join(", "));
             if (!refs.includes("vendor/thingino-theme.css")) throw new Error("theme stylesheet not linked");
             if (!html.includes("Content-Security-Policy")) throw new Error("CSP meta tag missing");
