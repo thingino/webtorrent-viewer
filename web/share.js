@@ -8,7 +8,7 @@
  * Moved out of the raptor repo (rwd/share.html); this file is the inline
  * script from there, extracted so the page can carry script-src 'self'.
  * Behavior changes on the way out: none, other than the Connect button
- * wearing .btn-thingino and the onclick attributes becoming listeners.
+ * wearing .btn-outline-thingino and the onclick attributes becoming listeners.
  */
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -180,7 +180,7 @@ function randomId(len) {
 
 async function start() {
   btn.innerHTML = '<i class="bi bi-stop-fill"></i> Disconnect';
-  btn.classList.replace('btn-thingino', 'btn-outline-danger');
+  btn.classList.replace('btn-outline-thingino', 'btn-outline-danger');
   document.getElementById('stream').disabled = true;
   setStatus('Computing share key…', 'secondary', true);
   const infoHash = await computeInfoHash();
@@ -313,7 +313,7 @@ function stop() {
   pc?.close(); pc = null;
   v.srcObject = null;
   btn.innerHTML = '<i class="bi bi-play-fill"></i> Connect';
-  btn.classList.replace('btn-outline-danger', 'btn-thingino');
+  btn.classList.replace('btn-outline-danger', 'btn-outline-thingino');
   muteBtn.classList.add('d-none');
   talkBtn.classList.add('d-none');
   document.getElementById('stream').disabled = false;
