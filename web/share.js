@@ -1,0 +1,365 @@
+/* thingino Live Share viewer.
+ *
+ * Connects to a camera running raptor's rwd through public WebTorrent
+ * trackers: the share key hashes to an info_hash, the viewer announces a
+ * stripped SDP offer there, the camera answers. The key travels only in the
+ * URL fragment, so it never reaches any web server.
+ *
+ * Moved out of the raptor repo (rwd/share.html); this file is the inline
+ * script from there, extracted so the page can carry script-src 'self'.
+ * Behavior changes on the way out: none, other than the Connect button
+ * wearing .btn-thingino and the onclick attributes becoming listeners.
+ */
+
+const DEBUG = new URLSearchParams(location.search).has('debug');
+function dbg(...a) { if (DEBUG) console.log('%c[RWD]', 'color:#0af', ...a); }
+function dbgSdp(label, sdp) {
+  if (!DEBUG) return;
+  console.groupCollapsed('%c[RWD]%c ' + label, 'color:#0af', 'color:#aaa');
+  const codecs = [], ice = [];
+  for (const l of sdp.split('\r\n')) {
+    if (l.startsWith('a=rtpmap:')) codecs.push(l);
+    if (l.startsWith('a=candidate:')) ice.push(l);
+  }
+  if (codecs.length) console.log('Codecs:\n' + codecs.join('\n'));
+  if (ice.length) console.log('ICE candidates:\n' + ice.join('\n'));
+  console.log(sdp);
+  console.groupEnd();
+}
+
+const TRACKERS = [
+  'wss://tracker.openwebtorrent.com',
+  'wss://tracker.webtorrent.dev'
+];
+
+let pc = null, ws = null, micStream = null, micSender = null, statsIv = null;
+
+const v        = document.getElementById('v');
+const btn      = document.getElementById('btn');
+const st       = document.getElementById('status');
+const muteBtn  = document.getElementById('mute');
+const talkBtn  = document.getElementById('talk');
+const keyRow   = document.getElementById('key-row');
+const keyInput = document.getElementById('key-input');
+
+const keyHint  = document.getElementById('key-hint');
+
+const params = new URLSearchParams(location.hash.slice(1));
+let shareKey = params.get('key') ?? '';
+
+const chkeyBtn = document.getElementById('chkey');
+
+if (!shareKey || shareKey.length < 8) {
+  keyRow.classList.remove('d-none');
+  btn.disabled = true;
+} else {
+  chkeyBtn.classList.remove('d-none');
+}
+
+keyInput.addEventListener('input', () => {
+  shareKey = keyInput.value.trim();
+  const valid = shareKey.length >= 8;
+  btn.disabled = !valid;
+  chkeyBtn.classList.toggle('d-none', !valid);
+  keyHint.textContent = valid ? '' : shareKey.length ? 'Key too short (min 8 characters)' : 'Enter a key to connect';
+  if (valid) {
+    location.replace('#key=' + encodeURIComponent(shareKey));
+    setStatus('Ready');
+  }
+});
+
+function changeKey() {
+  if (pc) stop();
+  shareKey = '';
+  keyInput.value = '';
+  keyRow.classList.remove('d-none');
+  keyInput.focus();
+  btn.disabled = true;
+  chkeyBtn.classList.add('d-none');
+  keyHint.textContent = 'Enter a key to connect';
+  location.replace('#');
+  setStatus('Ready');
+}
+
+function setStatus(text, variant = 'secondary', spin = false) {
+  dbg('status:', text);
+  st.innerHTML = spin
+    ? `<span class="spinner-border spinner-border-sm me-1" role="status"></span>${text}`
+    : text;
+  st.className = `badge bg-${variant} ms-auto`;
+}
+
+function startStats() {
+  if (!DEBUG || statsIv) return;
+  statsIv = setInterval(async () => {
+    if (!pc) return;
+    const s = await pc.getStats();
+    s.forEach(r => {
+      if (r.type === 'inbound-rtp' && r.kind === 'video')
+        dbg('video:', r.framesPerSecond + 'fps', Math.round((r.bytesReceived || 0) * 8 / 1000) + 'kbit total', 'lost:' + r.packetsLost);
+      if (r.type === 'inbound-rtp' && r.kind === 'audio')
+        dbg('audio:', 'lost:' + r.packetsLost, 'jitter:' + r.jitter);
+      if (r.type === 'candidate-pair' && r.state === 'succeeded')
+        dbg('rtt:', r.currentRoundTripTime + 's');
+    });
+  }, 5000);
+}
+function stopStats() { clearInterval(statsIv); statsIv = null; }
+
+/* Strip SDP to only H264 video + Opus audio to reduce size.
+ * Public WebTorrent trackers silently drop large messages. */
+function stripSdp(sdp) {
+  const lines = sdp.split('\r\n');
+  const out = [];
+  let section = 'session'; // session | video | audio | skip
+  let keepPts = new Set();
+  let h264Pt = null, opusPt = null;
+
+  // First pass: find H264 and Opus payload types
+  for (const l of lines) {
+    const m = l.match(/^a=rtpmap:(\d+)\s+(.+)/);
+    if (m) {
+      const [, pt, codec] = m;
+      if (codec.toLowerCase().startsWith('h264/') && !h264Pt) h264Pt = pt;
+      if (codec.toLowerCase().startsWith('opus/')  && !opusPt) opusPt = pt;
+    }
+  }
+  if (!h264Pt) return sdp; // fallback: return as-is
+
+  // Second pass: filter
+  for (const l of lines) {
+    if (l.startsWith('m=video')) {
+      section = 'video'; keepPts = new Set([h264Pt]);
+      const p = l.split(' ');
+      out.push([p[0], p[1], p[2], p[3], h264Pt].join(' '));
+      continue;
+    }
+    if (l.startsWith('m=audio')) {
+      if (!opusPt) { section = 'skip'; continue; }
+      section = 'audio'; keepPts = new Set([opusPt]);
+      const p = l.split(' ');
+      out.push([p[0], p[1], p[2], p[3], opusPt].join(' '));
+      continue;
+    }
+    if (l.startsWith('m=')) { section = 'skip'; continue; }
+    if (section === 'skip') continue;
+    if (section === 'session') { out.push(l); continue; }
+
+    // Filter codec-specific lines by payload type
+    const ptMatch = l.match(/^a=(?:rtpmap|fmtp|rtcp-fb):(\d+)/);
+    if (ptMatch) {
+      if (keepPts.has(ptMatch[1])) out.push(l);
+      continue;
+    }
+    out.push(l);
+  }
+  return out.join('\r\n');
+}
+
+async function computeInfoHash() {
+  const data = new TextEncoder().encode('raptor:' + shareKey);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(hash)));
+  dbg('info_hash:', b64.slice(0, 16) + '...');
+  return b64;
+}
+
+function randomId(len) {
+  const cs    = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const limit = 256 - 256 % cs.length; // reject threshold to eliminate modulo bias
+  const a     = new Uint8Array(len * 2); // over-provision for rejections
+  crypto.getRandomValues(a);
+  let s = '', j = 0;
+  while (s.length < len) {
+    if (j >= a.length) { crypto.getRandomValues(a); j = 0; }
+    if (a[j] < limit) s += cs[a[j] % cs.length];
+    j++;
+  }
+  return s;
+}
+
+async function start() {
+  btn.innerHTML = '<i class="bi bi-stop-fill"></i> Disconnect';
+  btn.classList.replace('btn-thingino', 'btn-outline-danger');
+  document.getElementById('stream').disabled = true;
+  setStatus('Computing share key…', 'secondary', true);
+  const infoHash = await computeInfoHash();
+  const peerId   = randomId(20);
+  const offerId  = randomId(10);
+  dbg('peerId:', peerId, 'offerId:', offerId);
+
+  dbg('creating PeerConnection (WebTorrent relay)');
+  pc = new RTCPeerConnection({
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ],
+    bundlePolicy: 'max-bundle'
+  });
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  const at = pc.addTransceiver('audio', { direction: 'sendrecv' });
+
+  try {
+    const caps = RTCRtpSender.getCapabilities('audio').codecs;
+    const pcmu = caps.filter(c => c.mimeType === 'audio/PCMU');
+    const opus = caps.filter(c => c.mimeType === 'audio/opus');
+    if (pcmu.length) { at.setCodecPreferences([...pcmu, ...opus]); dbg('audio preference: PCMU first, then Opus'); }
+  } catch (e) {}
+
+  pc.ontrack = e => {
+    dbg('track received:', e.track.kind, e.track.id);
+    if (!v.srcObject) v.srcObject = new MediaStream();
+    v.srcObject.addTrack(e.track);
+    v.muted = true;
+    v.play().catch(() => {});
+  };
+
+  pc.onicecandidate = e => {
+    if (e.candidate) dbg('local ICE:', e.candidate.type, e.candidate.protocol, e.candidate.address + ':' + e.candidate.port);
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    const state = pc.iceConnectionState;
+    dbg('ICE state:', state);
+    setStatus(state, state === 'connected' || state === 'completed' ? 'success' : 'secondary');
+    if (state === 'connected' || state === 'completed') {
+      muteBtn.classList.remove('d-none');
+      startStats();
+    }
+    if (state === 'failed' || state === 'disconnected') stop();
+  };
+
+  pc.onconnectionstatechange = () => {
+    dbg('conn state:', pc.connectionState);
+    if (pc.connectionState === 'failed') stop();
+  };
+
+  pc.onsignalingstatechange = () => { dbg('signaling:', pc.signalingState); };
+
+  setStatus('Gathering ICE candidates…', 'secondary', true);
+  const offer = await pc.createOffer();
+  dbgSdp('Local offer', offer.sdp);
+  await pc.setLocalDescription(offer);
+  await new Promise(r => {
+    const timeout = setTimeout(() => { dbg('ICE gathering timeout, proceeding with available candidates'); r(); }, 5000);
+    if (pc.iceGatheringState === 'complete') { clearTimeout(timeout); r(); }
+    else pc.onicegatheringstatechange = () => { dbg('ICE gathering:', pc.iceGatheringState); if (pc.iceGatheringState === 'complete') { clearTimeout(timeout); r(); } };
+  });
+  dbgSdp('Offer (with candidates)', pc.localDescription.sdp);
+
+  let connected = false;
+  for (let attempt = 1; attempt <= 3 && !connected; attempt++) {
+    setStatus(`Connecting to tracker (attempt ${attempt}/3)…`, 'secondary', true);
+    for (const tracker of TRACKERS) {
+      dbg('trying tracker:', tracker);
+      try {
+        const s = new WebSocket(tracker);
+        await new Promise((ok, fail) => {
+          let done = false;
+          const settle = fn => () => { if (!done) { done = true; fn(); } };
+          s.onopen  = settle(ok);
+          s.onerror = settle(fail);
+          s.onclose = settle(fail);
+          setTimeout(settle(() => { s.close(); fail(new Error('timeout')); }), 5000);
+        });
+        ws = s; connected = true;
+        dbg('connected to tracker:', tracker);
+        break;
+      } catch (e) { dbg('tracker failed:', tracker, e.message); continue; }
+    }
+  }
+  if (!connected) {
+    setStatus('Failed to connect to tracker', 'danger');
+    stop(); return;
+  }
+
+  setStatus('Waiting for camera…', 'warning', true);
+
+  ws.onmessage = async e => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    dbg('tracker msg:', Object.keys(msg).join(','), msg.peer_id ? 'from:' + msg.peer_id.slice(0, 8) + '...' : '');
+    if (msg.answer?.sdp && pc) {
+      dbgSdp('Remote answer', msg.answer.sdp);
+      await pc.setRemoteDescription({ type: 'answer', sdp: msg.answer.sdp });
+      if (/a=(sendrecv|recvonly)/.test(msg.answer.sdp)) { dbg('backchannel audio available'); talkBtn.classList.remove('d-none'); }
+      setStatus('Connecting…', 'secondary', true);
+    }
+  };
+  ws.onclose = () => {
+    dbg('tracker WebSocket closed');
+    if (pc && pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') {
+      setStatus('Tracker disconnected', 'warning');
+      stop();
+    }
+  };
+
+  const strippedSdp = stripSdp(pc.localDescription.sdp);
+  if (DEBUG) { dbgSdp('Stripped offer (sent to tracker)', strippedSdp); dbg('stripped:', pc.localDescription.sdp.length, '->', strippedSdp.length, 'bytes'); }
+  const streamIdx   = document.getElementById('stream').value;
+  const announce = {
+    action: 'announce', info_hash: infoHash, peer_id: peerId,
+    numwant: 1, uploaded: 0, downloaded: 0, left: 1,
+    offers: [{ offer_id: 's' + streamIdx + '_' + offerId, offer: { type: 'offer', sdp: strippedSdp } }]
+  };
+  dbg('announce: stream=' + streamIdx, 'offer_id=' + announce.offers[0].offer_id);
+  ws.send(JSON.stringify(announce));
+}
+
+function stop() {
+  dbg('stopping');
+  stopStats(); stopTalk();
+  ws?.close(); ws = null;
+  pc?.close(); pc = null;
+  v.srcObject = null;
+  btn.innerHTML = '<i class="bi bi-play-fill"></i> Connect';
+  btn.classList.replace('btn-outline-danger', 'btn-thingino');
+  muteBtn.classList.add('d-none');
+  talkBtn.classList.add('d-none');
+  document.getElementById('stream').disabled = false;
+  if (!st.className.includes('danger')) setStatus('Disconnected');
+}
+
+function toggle() { pc ? stop() : start(); }
+
+function toggleMute() {
+  v.muted = !v.muted;
+  muteBtn.innerHTML = v.muted
+    ? '<i class="bi bi-volume-mute-fill"></i> Unmute'
+    : '<i class="bi bi-volume-up-fill"></i> Mute';
+}
+
+async function toggleTalk() {
+  if (micStream) { stopTalk(); return; }
+  try {
+    dbg('requesting microphone');
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const track = micStream.getAudioTracks()[0];
+    dbg('mic track:', track.label, track.getSettings());
+    const txcv  = pc.getTransceivers().find(t => t.receiver.track?.kind === 'audio');
+    if (txcv) { txcv.sender.replaceTrack(track); micSender = txcv.sender; }
+    else micSender = pc.addTrack(track, micStream);
+    talkBtn.innerHTML = '<i class="bi bi-mic-mute-fill"></i> Stop Talk';
+    talkBtn.classList.replace('btn-outline-secondary', 'btn-danger');
+  } catch (e) {
+    dbg('mic error:', e);
+    setStatus('Mic: ' + e.message, 'danger');
+  }
+}
+
+function stopTalk() {
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; dbg('mic stopped'); }
+  if (micSender && pc) { try { micSender.replaceTrack(null); } catch (e) {} }
+  micSender = null;
+  talkBtn.innerHTML = '<i class="bi bi-mic-fill"></i> Talk';
+  talkBtn.classList.replace('btn-danger', 'btn-outline-secondary');
+}
+
+/* The onclick= attributes from the inline-script days, as listeners, so the
+ * page can carry script-src 'self'. */
+btn.addEventListener('click', toggle);
+muteBtn.addEventListener('click', toggleMute);
+talkBtn.addEventListener('click', toggleTalk);
+chkeyBtn.addEventListener('click', changeKey);
+
+window.addEventListener('beforeunload', () => { if (pc) stop(); });

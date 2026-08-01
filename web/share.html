@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>thingino · Live Share</title>
+  <!-- Everything is served from this origin: no CDN, no Google Fonts, so
+       opening a share link tells nobody but the trackers anything at all.
+       connect-src pins exactly the two trackers share.js dials; STUN and the
+       WebRTC media path are not subject to CSP. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' wss://tracker.openwebtorrent.com wss://tracker.webtorrent.dev; object-src 'none'; base-uri 'none'">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="vendor/montserrat.css">
+  <link rel="stylesheet" href="vendor/thingino-theme.css">
+  <style>
+    /* Page-specific only; the look is the shared theme. justify-content
+       centers the lone card vertically, unique among the thingino apps. */
+    body { justify-content: center; }
+    .share-card { width: 100%; max-width: 960px; }
+    video { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; display: block; }
+  </style>
+</head>
+
+<body class="p-3">
+
+<div class="share-card">
+  <div class="card">
+    <div class="card-header d-flex align-items-center gap-2">
+      <h2 class="card-title mb-0 fs-5">
+        <i class="bi bi-camera-video me-1"></i> Live Share
+      </h2>
+      <span id="status" class="badge bg-secondary ms-auto">Ready</span>
+    </div>
+    <div class="card-body p-0">
+      <video id="v" autoplay muted playsinline></video>
+    </div>
+    <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+      <div id="key-row" class="input-group input-group-sm w-100 d-none">
+        <span class="input-group-text text-warning"><i class="bi bi-key-fill me-1"></i> Share key</span>
+        <input id="key-input" type="text" class="form-control font-monospace"
+          placeholder="Paste or type share key…" autocomplete="off" spellcheck="false">
+        <span id="key-hint" class="input-group-text text-secondary">Enter a key to connect</span>
+      </div>
+      <select id="stream" class="form-select form-select-sm w-auto">
+        <option value="0">Main stream</option>
+        <option value="1">Sub stream</option>
+      </select>
+      <button id="btn" type="button" class="btn btn-thingino btn-sm">
+        <i class="bi bi-play-fill"></i> Connect
+      </button>
+      <button id="mute" type="button" class="btn btn-outline-secondary btn-sm d-none">
+        <i class="bi bi-volume-mute-fill"></i> Unmute
+      </button>
+      <button id="talk" type="button" class="btn btn-outline-secondary btn-sm d-none">
+        <i class="bi bi-mic-fill"></i> Talk
+      </button>
+      <button id="chkey" type="button" class="btn btn-outline-warning btn-sm d-none ms-auto">
+        <i class="bi bi-key-fill"></i> Change Key
+      </button>
+    </div>
+  </div>
+  <p class="mt-2 small text-center muted" id="version-text">
+    <a href="https://github.com/thingino/webtorrent-viewer" target="_blank" rel="noopener"
+       class="link-secondary text-decoration-none">webtorrent-viewer</a>
+    <span id="version-num">v0.1.0-dev</span>
+  </p>
+</div>
+
+<script src="share.js"></script>
+</body>
+</html>

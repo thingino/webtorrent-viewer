@@ -1,0 +1,82 @@
+name: deploy
+
+# Publishes web/ to GitHub Pages: the hosted viewer for raptor's WebTorrent
+# share feature. Cameras hand out links here (rwd's webtorrent.viewer_url
+# defaults to https://viewer.thingino.com/share.html), so every push to main
+# is a deploy. No paths filter on purpose: a filtered workflow silently skips
+# pushes that change no matching file, and then the live page advertises a
+# commit that no longer matches the repo.
+#
+# There is no build. The page is static, its vendored assets are committed,
+# and the only deploy-time change is stamping the commit into the footer.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Plain git rather than a checkout action: same speed, one less
+      # dependency in the supply chain.
+      - name: clone
+        run: |
+          git clone --depth 1 --single-branch --no-tags \
+            --branch "${GITHUB_REF_NAME}" \
+            "https://github.com/${GITHUB_REPOSITORY}" .
+
+      - name: stamp commit into the footer
+        run: |
+          sed -i "s/v0.1.0-dev/v0.1.0-${GITHUB_SHA:0:7}/" web/share.html
+          grep -o "v0.1.0-[0-9a-f]\{7\}" web/share.html
+
+      # The page's whole point is that it loads from this origin only, so a
+      # deploy that would reintroduce a CDN or reference a missing file fails
+      # here instead of shipping.
+      - name: self-contained gate
+        run: |
+          node --input-type=module -e '
+            import { readFileSync, existsSync, readdirSync } from "node:fs";
+
+            const html = readFileSync("web/share.html", "utf8");
+            const refs = [...html.matchAll(/(?:href|src)="(?!data:|https?:|#)([^"]+)"/g)].map((m) => m[1]);
+            const missing = refs.filter((r) => !existsSync("web/" + r));
+            if (missing.length) throw new Error("share.html references missing files: " + missing.join(", "));
+            if (!refs.includes("vendor/thingino-theme.css")) throw new Error("theme stylesheet not linked");
+            if (!html.includes("Content-Security-Policy")) throw new Error("CSP meta tag missing");
+
+            const walk = (d) => readdirSync(d, { withFileTypes: true })
+              .flatMap((e) => e.isDirectory() ? walk(d + "/" + e.name) : [d + "/" + e.name]);
+            for (const f of walk("web").filter((f) => /\.(html|css|js)$/.test(f))) {
+              const s = readFileSync(f, "utf8");
+              for (const bad of ["cdn.jsdelivr", "googleapis.com", "gstatic.com", "unpkg.com"]) {
+                if (s.includes(bad)) throw new Error(f + " references " + bad + "; this page is self-contained");
+              }
+            }
+            console.log(refs.length + " local references present, no CDN hosts anywhere");
+          '
+
+      # No gh equivalent exists for the three below: the Pages artifact and
+      # deployment APIs need the Actions runtime token, which only the
+      # first-party actions can reach. Pinned by full commit SHA, matching
+      # thingino-verify, buildscope and theme.
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
