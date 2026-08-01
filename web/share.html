@@ -11,6 +11,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' wss://tracker.openwebtorrent.com wss://tracker.webtorrent.dev; object-src 'none'; base-uri 'none'">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- Fonts preloaded so first paint does not lose the race to the CSS chain:
+       browsers request font files only after parsing the stylesheet that
+       names them, which on a cold load left Connect and Change Key without
+       their glyphs for seconds (bootstrap-icons is font-display:block, so
+       they sit invisible rather than falling back). The hrefs must match the
+       CSS url()s exactly, query string included, or the browser fetches each
+       font twice; font fetches are CORS-mode even same-origin, hence
+       crossorigin. 600 is not preloaded: nothing on this page paints it. -->
+  <link rel="preload" href="vendor/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/montserrat-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/montserrat-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/montserrat-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
   <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
   <link rel="stylesheet" href="vendor/montserrat.css">
