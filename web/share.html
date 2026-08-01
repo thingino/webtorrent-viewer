@@ -28,9 +28,10 @@
   <link rel="stylesheet" href="vendor/montserrat.css">
   <link rel="stylesheet" href="vendor/thingino-theme.css">
   <style>
-    /* Page-specific only; the look is the shared theme. justify-content
-       centers the lone card vertically, unique among the thingino apps. */
-    body { justify-content: center; }
+    /* Page-specific only; the look is the shared theme. Top-anchored like
+       every other thingino page: this card changes height as controls come
+       and go, and a vertically centered card re-centers on each change,
+       which made the video drift mid-interaction. */
     .share-card { width: 100%; max-width: 960px; }
     video { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; display: block; }
   </style>
