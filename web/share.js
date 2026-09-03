@@ -371,6 +371,72 @@ function stopTalk() {
  * a click on the backdrop, or Escape. The version comes off the footer's own
  * span rather than a second literal, so the deploy job's sed keeps having one
  * string to stamp. */
+/* Opt-in help balloons. Off by default; the Settings switch is the only way in.
+ * Hover is tracked with elementFromPoint rather than per-element listeners, so
+ * z-order is respected and disabled buttons -- exactly the ones a reader asks
+ * about -- still resolve. */
+let helpMode = localStorage.getItem('viewer.help') === '1';
+let helpBalloon = null, helpHover = null;
+
+function hideHelpBalloon() {
+  helpHover = null;
+  if (helpBalloon) helpBalloon.classList.remove('show');
+}
+
+function showHelpBalloon(el) {
+  if (!helpBalloon) {
+    helpBalloon = document.createElement('div');
+    helpBalloon.className = 'help-balloon';
+    document.body.appendChild(helpBalloon);
+  }
+  helpBalloon.textContent = I18N.t(el.getAttribute('data-help'));
+  helpBalloon.classList.add('show');
+  const r = el.getBoundingClientRect();
+  const bw = helpBalloon.offsetWidth, bh = helpBalloon.offsetHeight;
+  const left = Math.min(Math.max(8, r.left), window.innerWidth - bw - 8);
+  let top = r.bottom + 9, above = false;
+  if (top + bh > window.innerHeight - 8) { top = r.top - bh - 9; above = true; }
+  if (top < 8) top = 8;
+  helpBalloon.classList.toggle('above', above);
+  helpBalloon.style.left = left + 'px';
+  helpBalloon.style.top = top + 'px';
+}
+
+function applyHelpMode() {
+  document.body.classList.toggle('help-on', helpMode);
+  const s = document.getElementById('setting-help');
+  if (s) s.checked = helpMode;
+  // Suppress native title tooltips while help is on so the two do not double
+  // up; restore them when it goes off.
+  for (const el of document.querySelectorAll('[data-help]')) {
+    if (helpMode && el.hasAttribute('title')) {
+      el.setAttribute('data-saved-title', el.getAttribute('title'));
+      el.removeAttribute('title');
+    } else if (!helpMode && el.hasAttribute('data-saved-title')) {
+      el.setAttribute('title', el.getAttribute('data-saved-title'));
+      el.removeAttribute('data-saved-title');
+    }
+  }
+  if (!helpMode) hideHelpBalloon();
+}
+
+document.addEventListener('mousemove', e => {
+  if (!helpMode) return;
+  const top = document.elementFromPoint(e.clientX, e.clientY);
+  const el = top && top.closest ? top.closest('[data-help]') : null;
+  if (el) {
+    if (el !== helpHover) { helpHover = el; showHelpBalloon(el); }
+  } else if (helpHover) {
+    hideHelpBalloon();
+  }
+});
+
+document.getElementById('setting-help').addEventListener('change', e => {
+  helpMode = e.target.checked;
+  localStorage.setItem('viewer.help', helpMode ? '1' : '0');
+  applyHelpMode();
+});
+
 const aboutOverlay = document.getElementById('about-overlay');
 const showAbout = on => aboutOverlay.classList.toggle('d-none', !on);
 document.getElementById('btn-about').addEventListener('click', () => {
@@ -381,7 +447,10 @@ document.getElementById('btn-about').addEventListener('click', () => {
 document.getElementById('about-close').addEventListener('click', () => showAbout(false));
 const settingsOverlay = document.getElementById('settings-overlay');
 const showSettings = on => settingsOverlay.classList.toggle('d-none', !on);
-document.getElementById('settings-btn').addEventListener('click', () => showSettings(true));
+document.getElementById('settings-btn').addEventListener('click', () => {
+  document.getElementById('setting-help').checked = helpMode;
+  showSettings(true);
+});
 document.getElementById('settings-close').addEventListener('click', () => showSettings(false));
 settingsOverlay.addEventListener('click', e => { if (e.target === settingsOverlay) showSettings(false); });
 document.getElementById('about-close-x').addEventListener('click', () => showAbout(false));
@@ -398,9 +467,12 @@ chkeyBtn.addEventListener('click', changeKey);
 I18N.apply();
 I18N.selector('lang-slot');
 renderStatus();
+applyHelpMode();
 window.addEventListener('i18nchange', () => {
   I18N.apply();
   renderStatus();
+  applyHelpMode();
+  hideHelpBalloon();
   // Re-label the controls this file writes; apply() only reaches the markup.
   btn.innerHTML = pc
     ? '<i class="bi bi-stop-fill"></i> ' + I18N.t('btn_disconnect')

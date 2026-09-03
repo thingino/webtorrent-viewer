@@ -47,12 +47,14 @@ I18N.add("de", {
   settings_title: "Einstellungen",
   settings_lang: "Sprache",
   btn_close: "Schließen",
+  setting_help_label: "Hilfehinweise anzeigen: fahre über ein beliebiges Element für einen Tipp.",
 
   // about dialog
   about_title: "Über",
   about_what: "Die Live-Freigabe zeigt eine thingino-Kamera in dem Moment, in dem sie aufnimmt, direkt von der Kamera in diesen Browser. Das Video läuft per WebRTC von Gerät zu Gerät, kein Server dazwischen hält Ihren Stream.",
   about_key: "Der Freigabeschlüssel ist das, woran die beiden einander über öffentliche WebTorrent-Tracker finden. Er reist im Fragment des Links, dem Teil hinter dem <code>#</code>, den Browser nie an einen Webserver senden: wer diese Seite ausliefert, erfährt Ihren Schlüssel nie.",
   about_project: "thingino ist freie, quelloffene Firmware für Ingenic-basierte IP-Kameras, gemacht von einer Gemeinschaft Freiwilliger.",
+  about_hints: "Hinweise beim Überfahren jedes Elements lassen sich in den Einstellungen einschalten.",
   about_links: "Projekt-Links",
   about_site: "thingino-Projektseite",
   about_wiki: "Dokumentation und Kamera-Wiki",
@@ -61,4 +63,16 @@ I18N.add("de", {
   about_discord: "Discord-Server",
   about_source: "Quellcode dieses Betrachters",
   about_version: "Betrachter-Version",
+
+  // help balloons
+  help_about: "Was die Live-Freigabe ist, wie der Schlüssel reist und wo das Projekt zu Hause ist.",
+  help_settings: "Einstellungen: Sprache der Oberfläche und Hilfehinweise.",
+  help_lang: "Wechsle die Sprache der Oberfläche (automatisch aus deinem Browser erkannt).",
+  help_status: "Was die Verbindung gerade tut: die Kamera finden, aushandeln oder übertragen.",
+  help_key: "Der Freigabeschlüssel der Kamera. Er reist nur in der Adresse dieser Seite, hinter dem #, kein Webserver bekommt ihn zu sehen.",
+  help_stream: "Welchen der beiden Encoder der Kamera abrufen: der Hauptstream in voller Auflösung, der Substream kleiner und sparsamer.",
+  help_connect: "Sich bei den Trackern melden und auf die Antwort der Kamera warten. Das Verbinden kann ein paar Sekunden dauern.",
+  help_mute: "Der Ton beginnt stumm, weil Browser Videos mit Ton nicht von selbst abspielen.",
+  help_talk: "Sprechen Sie über den Lautsprecher der Kamera, mit Ihrem Mikrofon. Der Browser fragt nach Erlaubnis.",
+  help_change_key: "Diesen Schlüssel vergessen und einen anderen eingeben, um eine andere Kamera zu sehen.",
 });

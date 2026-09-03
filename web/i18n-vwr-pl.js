@@ -47,12 +47,14 @@ I18N.add("pl", {
   settings_title: "Ustawienia",
   settings_lang: "Język",
   btn_close: "Zamknij",
+  setting_help_label: "Pokaż podpowiedzi: najedź na dowolny element, aby zobaczyć wskazówkę.",
 
   // about dialog
   about_title: "O programie",
   about_what: "Udostępnianie na żywo pokazuje kamerę thingino w czasie rzeczywistym, prosto z kamery do tej przeglądarki. Obraz płynie bezpośrednio między urządzeniami przez WebRTC, więc żaden serwer pośredniczący nie przechowuje twojego strumienia.",
   about_key: "Klucz udostępniania pozwala obu stronom odnaleźć się przez publiczne trackery WebTorrent. Podróżuje we fragmencie odnośnika, części po znaku <code>#</code>, której przeglądarki nigdy nie wysyłają na serwer: ten, kto hostuje tę stronę, nigdy nie pozna twojego klucza.",
   about_project: "thingino to wolne oprogramowanie o otwartym kodzie dla kamer IP opartych na układach Ingenic, tworzone przez społeczność wolontariuszy.",
+  about_hints: "Podpowiedzi po najechaniu na dowolny element można włączyć w Ustawieniach.",
   about_links: "Linki projektu",
   about_site: "Strona projektu thingino",
   about_wiki: "Dokumentacja i wiki kamer",
@@ -61,4 +63,16 @@ I18N.add("pl", {
   about_discord: "Serwer Discord",
   about_source: "Kod tej przeglądarki",
   about_version: "Wersja przeglądarki",
+
+  // help balloons
+  help_about: "Czym jest udostępnianie na żywo, jak podróżuje klucz i gdzie mieszka projekt.",
+  help_settings: "Ustawienia: język interfejsu i podpowiedzi.",
+  help_lang: "Zmień język interfejsu (wykrywany automatycznie z przeglądarki).",
+  help_status: "Co robi teraz połączenie: szuka kamery, negocjuje albo przesyła obraz.",
+  help_key: "Klucz udostępniania kamery. Podróżuje wyłącznie w adresie tej strony, po znaku #, więc żaden serwer go nie widzi.",
+  help_stream: "Którego z dwóch koderów kamery użyć: strumień główny w pełnej rozdzielczości, pomocniczy mniejszy i lżejszy.",
+  help_connect: "Ogłoś się na trackerach i poczekaj na odpowiedź kamery. Łączenie może potrwać kilka sekund.",
+  help_mute: "Dźwięk startuje wyciszony, bo przeglądarki nie odtwarzają same filmów z dźwiękiem.",
+  help_talk: "Mów przez głośnik kamery, używając swojego mikrofonu. Przeglądarka poprosi o pozwolenie.",
+  help_change_key: "Zapomnij ten klucz i podaj inny, aby obejrzeć inną kamerę.",
 });

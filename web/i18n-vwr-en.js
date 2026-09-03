@@ -48,12 +48,14 @@ I18N.add("en", {
   settings_title: "Settings",
   settings_lang: "Language",
   btn_close: "Close",
+  setting_help_label: "Show help hints: hover any control for a tip.",
 
   // about dialog
   about_title: "About",
   about_what: "Live Share watches a thingino camera as it happens, straight from the camera to this browser. The video travels peer-to-peer over WebRTC, so no server sits in the middle holding your stream.",
   about_key: "The share key is what lets the two find each other through public WebTorrent trackers. It rides in the link's fragment, the part after the <code>#</code>, which browsers never send to a web server: whoever hosts this page never learns your key.",
   about_project: "thingino is free, open-source firmware for Ingenic-based IP cameras, built by a community of volunteers.",
+  about_hints: "Hover hints for every control can be switched on in Settings.",
   about_links: "Project links",
   about_site: "thingino project site",
   about_wiki: "Documentation and camera wiki",
@@ -62,4 +64,16 @@ I18N.add("en", {
   about_discord: "Discord server",
   about_source: "This viewer's source",
   about_version: "Viewer version",
+
+  // help balloons
+  help_about: "What Live Share is, how the key travels, and where the project lives.",
+  help_settings: "Settings: interface language and help hints.",
+  help_lang: "Switch the interface language (auto-detected from your browser).",
+  help_status: "What the connection is doing right now: finding the camera, negotiating, or streaming.",
+  help_key: "The camera's share key. It only ever travels in this page's address, after the #, so no web server sees it.",
+  help_stream: "Which of the camera's two encoders to pull: the main stream is full resolution, the sub stream is smaller and lighter.",
+  help_connect: "Announce on the trackers and wait for the camera to answer. Connecting can take a few seconds.",
+  help_mute: "Sound starts off, because browsers refuse to autoplay video that has audio.",
+  help_talk: "Talk back through the camera's speaker using your microphone. Your browser will ask for permission.",
+  help_change_key: "Forget this key and enter another, to watch a different camera.",
 });

@@ -47,12 +47,14 @@ I18N.add("es", {
   settings_title: "Ajustes",
   settings_lang: "Idioma",
   btn_close: "Cerrar",
+  setting_help_label: "Muestra sugerencias de ayuda: pasa el cursor sobre cualquier control para ver un consejo.",
 
   // about dialog
   about_title: "Acerca de",
   about_what: "Emisión en directo muestra una cámara thingino en tiempo real, directamente de la cámara a este navegador. El vídeo viaja de igual a igual por WebRTC, así que ningún servidor intermedio retiene tu emisión.",
   about_key: "La clave de acceso es lo que permite que ambos se encuentren a través de rastreadores públicos de WebTorrent. Viaja en el fragmento del enlace, la parte tras el <code>#</code>, que los navegadores nunca envían a un servidor web: quien aloje esta página jamás conocerá tu clave.",
   about_project: "thingino es firmware libre y de código abierto para cámaras IP basadas en Ingenic, hecho por una comunidad de voluntarios.",
+  about_hints: "Las sugerencias al pasar el cursor por cada control se activan en Ajustes.",
   about_links: "Enlaces del proyecto",
   about_site: "Sitio del proyecto thingino",
   about_wiki: "Documentación y wiki de cámaras",
@@ -61,4 +63,16 @@ I18N.add("es", {
   about_discord: "Servidor de Discord",
   about_source: "Código de este visor",
   about_version: "Versión del visor",
+
+  // help balloons
+  help_about: "Qué es la emisión en directo, cómo viaja la clave y dónde vive el proyecto.",
+  help_settings: "Ajustes: idioma de la interfaz y sugerencias de ayuda.",
+  help_lang: "Cambia el idioma de la interfaz (detectado automáticamente de tu navegador).",
+  help_status: "Qué está haciendo la conexión ahora mismo: buscar la cámara, negociar o emitir.",
+  help_key: "La clave de acceso de la cámara. Solo viaja en la dirección de esta página, tras el #, así que ningún servidor web la ve.",
+  help_stream: "Cuál de los dos codificadores de la cámara usar: el flujo principal es a resolución completa, el secundario es más pequeño y ligero.",
+  help_connect: "Anunciarse en los rastreadores y esperar a que la cámara responda. Conectar puede tardar unos segundos.",
+  help_mute: "El sonido empieza apagado, porque los navegadores no reproducen solos un vídeo con audio.",
+  help_talk: "Habla por el altavoz de la cámara con tu micrófono. El navegador te pedirá permiso.",
+  help_change_key: "Olvidar esta clave e introducir otra, para ver una cámara distinta.",
 });

@@ -47,12 +47,14 @@ I18N.add("it", {
   settings_title: "Impostazioni",
   settings_lang: "Lingua",
   btn_close: "Chiudi",
+  setting_help_label: "Mostra i suggerimenti di aiuto: passa il cursore su qualsiasi controllo per un consiglio.",
 
   // about dialog
   about_title: "Informazioni",
   about_what: "La condivisione live mostra una telecamera thingino mentre riprende, direttamente dalla telecamera a questo browser. Il video viaggia da pari a pari via WebRTC, quindi nessun server nel mezzo trattiene il tuo flusso.",
   about_key: "La chiave di condivisione è ciò che permette ai due di trovarsi tramite i tracker pubblici WebTorrent. Viaggia nel frammento del link, la parte dopo il <code>#</code>, che i browser non inviano mai a un server web: chi ospita questa pagina non conoscerà mai la tua chiave.",
   about_project: "thingino è un firmware libero e open source per telecamere IP basate su Ingenic, realizzato da una comunità di volontari.",
+  about_hints: "I suggerimenti al passaggio del mouse su ogni controllo si attivano nelle Impostazioni.",
   about_links: "Link del progetto",
   about_site: "Sito del progetto thingino",
   about_wiki: "Documentazione e wiki delle telecamere",
@@ -61,4 +63,16 @@ I18N.add("it", {
   about_discord: "Server Discord",
   about_source: "Codice di questo visualizzatore",
   about_version: "Versione del visualizzatore",
+
+  // help balloons
+  help_about: "Cos'è la condivisione live, come viaggia la chiave e dove vive il progetto.",
+  help_settings: "Impostazioni: lingua dell'interfaccia e suggerimenti di aiuto.",
+  help_lang: "Cambia la lingua dell'interfaccia (rilevata automaticamente dal tuo browser).",
+  help_status: "Cosa sta facendo la connessione in questo momento: trovare la telecamera, negoziare o trasmettere.",
+  help_key: "La chiave di condivisione della telecamera. Viaggia solo nell'indirizzo di questa pagina, dopo il #, quindi nessun server web la vede.",
+  help_stream: "Quale dei due encoder della telecamera usare: il flusso principale è a piena risoluzione, quello secondario è più piccolo e leggero.",
+  help_connect: "Annunciarsi ai tracker e attendere la risposta della telecamera. La connessione può richiedere qualche secondo.",
+  help_mute: "L'audio parte spento, perché i browser non riproducono da soli un video con audio.",
+  help_talk: "Parla dall'altoparlante della telecamera con il tuo microfono. Il browser chiederà il permesso.",
+  help_change_key: "Dimentica questa chiave e inseriscine un'altra, per guardare un'altra telecamera.",
 });

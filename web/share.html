@@ -34,6 +34,18 @@
        which made the video drift mid-interaction. */
     .share-card { width: 100%; max-width: 960px; }
     video { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; display: block; }
+    /* Opt-in help balloons, the shape webflash and the verifier use. */
+    body.help-on [data-help] { cursor: help; }
+    /* Bootstrap gives a disabled control pointer-events:none, which also hides
+       it from elementFromPoint, so the balloons would skip exactly the control
+       a reader most wants explained: Connect, before a key has been entered.
+       Hand pointer events back while help is on. A disabled control still
+       fires no click, so nothing but the balloon changes. */
+    body.help-on [data-help]:disabled { pointer-events: auto; }
+    .help-balloon { position:fixed; z-index:1100; max-width:260px; background:#fffdf0; color:#1a1a1a; border:1px solid #c9bfa0; border-radius:12px; padding:.5rem .7rem; font-size:.8rem; line-height:1.35; box-shadow:0 5px 16px rgba(0,0,0,.28); pointer-events:none; opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease; }
+    .help-balloon.show { opacity:1; transform:translateY(0); }
+    .help-balloon::before { content:""; position:absolute; top:-7px; left:18px; width:12px; height:12px; background:#fffdf0; border-left:1px solid #c9bfa0; border-top:1px solid #c9bfa0; transform:rotate(45deg); }
+    .help-balloon.above::before { top:auto; bottom:-7px; border-left:0; border-top:0; border-right:1px solid #c9bfa0; border-bottom:1px solid #c9bfa0; }
     /* About dialog: links carry the project's orange, like the other apps' do. */
     .about-link { color:#ff9e2c; text-decoration:none; display:block; padding:.2rem 0; }
     .about-link:hover, .about-link:focus { text-decoration:underline; }
@@ -48,34 +60,34 @@
       <h2 class="card-title mb-0 fs-5">
         <i class="bi bi-camera-video me-1"></i> <span data-i18n="header_title">Live Share</span>
       </h2>
-      <span id="status" class="badge bg-secondary ms-auto">Ready</span>
-      <button id="btn-about" type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" title="About" data-i18n-title="about_title"><i class="bi bi-info-lg"></i></button>
-      <button id="settings-btn" type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" title="Settings" data-i18n-title="gear_title"><i class="bi bi-gear"></i></button>
+      <span id="status" class="badge bg-secondary ms-auto" data-help="help_status">Ready</span>
+      <button id="btn-about" type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" title="About" data-i18n-title="about_title" data-help="help_about"><i class="bi bi-info-lg"></i></button>
+      <button id="settings-btn" type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" title="Settings" data-i18n-title="gear_title" data-help="help_settings"><i class="bi bi-gear"></i></button>
     </div>
     <div class="card-body p-0">
       <video id="v" autoplay muted playsinline></video>
     </div>
     <div class="card-footer d-flex flex-wrap align-items-center gap-2">
-      <div id="key-row" class="input-group input-group-sm w-100 d-none">
+      <div id="key-row" class="input-group input-group-sm w-100 d-none" data-help="help_key">
         <span class="input-group-text text-warning"><i class="bi bi-key-fill me-1"></i> <span data-i18n="key_label">Share key</span></span>
         <input id="key-input" type="text" class="form-control font-monospace"
           placeholder="Paste or type share key…" data-i18n-ph="key_ph" autocomplete="off" spellcheck="false">
         <span id="key-hint" class="input-group-text text-secondary" data-i18n="key_hint_enter">Enter a key to connect</span>
       </div>
-      <select id="stream" class="form-select form-select-sm w-auto">
+      <select id="stream" class="form-select form-select-sm w-auto" data-help="help_stream">
         <option value="0" data-i18n="stream_main">Main stream</option>
         <option value="1" data-i18n="stream_sub">Sub stream</option>
       </select>
-      <button id="btn" type="button" class="btn btn-outline-thingino btn-sm">
+      <button id="btn" type="button" class="btn btn-outline-thingino btn-sm" data-help="help_connect">
         <i class="bi bi-play-fill"></i> <span data-i18n="btn_connect">Connect</span>
       </button>
-      <button id="mute" type="button" class="btn btn-outline-secondary btn-sm d-none">
+      <button id="mute" type="button" class="btn btn-outline-secondary btn-sm d-none" data-help="help_mute">
         <i class="bi bi-volume-mute-fill"></i> <span data-i18n="btn_unmute">Unmute</span>
       </button>
-      <button id="talk" type="button" class="btn btn-outline-secondary btn-sm d-none">
+      <button id="talk" type="button" class="btn btn-outline-secondary btn-sm d-none" data-help="help_talk">
         <i class="bi bi-mic-fill"></i> <span data-i18n="btn_talk">Talk</span>
       </button>
-      <button id="chkey" type="button" class="btn btn-outline-warning btn-sm d-none ms-auto">
+      <button id="chkey" type="button" class="btn btn-outline-warning btn-sm d-none ms-auto" data-help="help_change_key">
         <i class="bi bi-key-fill"></i> <span data-i18n="btn_change_key">Change Key</span>
       </button>
     </div>
@@ -101,6 +113,7 @@
       <p data-i18n="about_what">Live Share watches a thingino camera as it happens, straight from the camera to this browser.</p>
       <p data-i18n-html="about_key">The share key lets the two find each other.</p>
       <p data-i18n="about_project">thingino is free, open-source firmware for Ingenic-based IP cameras.</p>
+      <p class="muted"><i class="bi bi-lightbulb me-1"></i><span data-i18n="about_hints">Hover hints for every control can be switched on in Settings.</span></p>
       <p class="muted mb-1" data-i18n="about_links">Project links</p>
       <a class="about-link" href="https://thingino.com/" target="_blank" rel="noopener"><i class="bi bi-globe me-2"></i><span data-i18n="about_site">thingino project site</span></a>
       <a class="about-link" href="https://github.com/themactep/thingino-firmware/wiki" target="_blank" rel="noopener"><i class="bi bi-journal-text me-2"></i><span data-i18n="about_wiki">Documentation and camera wiki</span></a>
@@ -127,7 +140,12 @@
     <div class="card-body">
       <div class="d-flex align-items-center gap-2">
         <label class="small muted mb-0" data-i18n="settings_lang">Language</label>
-        <span id="lang-slot"></span>
+        <span id="lang-slot" data-help="help_lang"></span>
+      </div>
+      <hr class="my-2">
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="setting-help">
+        <label class="form-check-label small" for="setting-help" data-i18n="setting_help_label">Show help hints: hover any control for a tip.</label>
       </div>
     </div>
     <div class="card-footer d-flex justify-content-end gap-2">
