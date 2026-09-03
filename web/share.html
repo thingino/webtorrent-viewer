@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>thingino · Live Share</title>
+  <title data-i18n="page_title">thingino · Live Share</title>
   <!-- Everything is served from this origin: no CDN, no Google Fonts, so
        opening a share link tells nobody but the trackers anything at all.
        connect-src pins exactly the two trackers share.js dials; STUN and the
@@ -34,6 +34,9 @@
        which made the video drift mid-interaction. */
     .share-card { width: 100%; max-width: 960px; }
     video { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; display: block; }
+    /* About dialog: links carry the project's orange, like the other apps' do. */
+    .about-link { color:#ff9e2c; text-decoration:none; display:block; padding:.2rem 0; }
+    .about-link:hover, .about-link:focus { text-decoration:underline; }
   </style>
 </head>
 
@@ -43,35 +46,37 @@
   <div class="card">
     <div class="card-header d-flex align-items-center gap-2">
       <h2 class="card-title mb-0 fs-5">
-        <i class="bi bi-camera-video me-1"></i> Live Share
+        <i class="bi bi-camera-video me-1"></i> <span data-i18n="header_title">Live Share</span>
       </h2>
       <span id="status" class="badge bg-secondary ms-auto">Ready</span>
+      <button id="btn-about" type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" title="About" data-i18n-title="about_title"><i class="bi bi-info-lg"></i></button>
+      <button id="settings-btn" type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" title="Settings" data-i18n-title="gear_title"><i class="bi bi-gear"></i></button>
     </div>
     <div class="card-body p-0">
       <video id="v" autoplay muted playsinline></video>
     </div>
     <div class="card-footer d-flex flex-wrap align-items-center gap-2">
       <div id="key-row" class="input-group input-group-sm w-100 d-none">
-        <span class="input-group-text text-warning"><i class="bi bi-key-fill me-1"></i> Share key</span>
+        <span class="input-group-text text-warning"><i class="bi bi-key-fill me-1"></i> <span data-i18n="key_label">Share key</span></span>
         <input id="key-input" type="text" class="form-control font-monospace"
-          placeholder="Paste or type share key…" autocomplete="off" spellcheck="false">
-        <span id="key-hint" class="input-group-text text-secondary">Enter a key to connect</span>
+          placeholder="Paste or type share key…" data-i18n-ph="key_ph" autocomplete="off" spellcheck="false">
+        <span id="key-hint" class="input-group-text text-secondary" data-i18n="key_hint_enter">Enter a key to connect</span>
       </div>
       <select id="stream" class="form-select form-select-sm w-auto">
-        <option value="0">Main stream</option>
-        <option value="1">Sub stream</option>
+        <option value="0" data-i18n="stream_main">Main stream</option>
+        <option value="1" data-i18n="stream_sub">Sub stream</option>
       </select>
       <button id="btn" type="button" class="btn btn-outline-thingino btn-sm">
-        <i class="bi bi-play-fill"></i> Connect
+        <i class="bi bi-play-fill"></i> <span data-i18n="btn_connect">Connect</span>
       </button>
       <button id="mute" type="button" class="btn btn-outline-secondary btn-sm d-none">
-        <i class="bi bi-volume-mute-fill"></i> Unmute
+        <i class="bi bi-volume-mute-fill"></i> <span data-i18n="btn_unmute">Unmute</span>
       </button>
       <button id="talk" type="button" class="btn btn-outline-secondary btn-sm d-none">
-        <i class="bi bi-mic-fill"></i> Talk
+        <i class="bi bi-mic-fill"></i> <span data-i18n="btn_talk">Talk</span>
       </button>
       <button id="chkey" type="button" class="btn btn-outline-warning btn-sm d-none ms-auto">
-        <i class="bi bi-key-fill"></i> Change Key
+        <i class="bi bi-key-fill"></i> <span data-i18n="btn_change_key">Change Key</span>
       </button>
     </div>
   </div>
@@ -82,6 +87,71 @@
   </p>
 </div>
 
+<!-- About: what this page is and where the project lives. The same dialog the
+     image builder and the verifier carry, minus the pieces this page has no
+     counterpart for: there is no help-hint system here and no Settings, so no
+     line points at either. Every string here is carried by the dictionaries. -->
+<div id="about-overlay" class="d-none" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1050;display:flex;align-items:center;justify-content:center;padding:1rem;">
+  <div class="card" style="width:100%;max-width:520px;max-height:88vh;">
+    <div class="card-header d-flex align-items-center gap-2">
+      <h2 class="card-title mb-0 fs-6"><i class="bi bi-info-circle me-1"></i> <span data-i18n="about_title">About</span></h2>
+      <button type="button" id="about-close-x" class="btn-close btn-close-white ms-auto"></button>
+    </div>
+    <div class="card-body small" style="overflow-y:auto;">
+      <p data-i18n="about_what">Live Share watches a thingino camera as it happens, straight from the camera to this browser.</p>
+      <p data-i18n-html="about_key">The share key lets the two find each other.</p>
+      <p data-i18n="about_project">thingino is free, open-source firmware for Ingenic-based IP cameras.</p>
+      <p class="muted mb-1" data-i18n="about_links">Project links</p>
+      <a class="about-link" href="https://thingino.com/" target="_blank" rel="noopener"><i class="bi bi-globe me-2"></i><span data-i18n="about_site">thingino project site</span></a>
+      <a class="about-link" href="https://github.com/themactep/thingino-firmware/wiki" target="_blank" rel="noopener"><i class="bi bi-journal-text me-2"></i><span data-i18n="about_wiki">Documentation and camera wiki</span></a>
+      <a class="about-link" href="https://github.com/themactep/thingino-firmware" target="_blank" rel="noopener"><i class="bi bi-github me-2"></i><span data-i18n="about_firmware">thingino firmware source</span></a>
+      <a class="about-link" href="https://t.me/thingino" target="_blank" rel="noopener"><i class="bi bi-telegram me-2"></i><span data-i18n="about_telegram">Telegram group</span></a>
+      <a class="about-link" href="https://discord.gg/xDmqS944zr" target="_blank" rel="noopener"><i class="bi bi-discord me-2"></i><span data-i18n="about_discord">Discord server</span></a>
+      <a class="about-link" href="https://github.com/thingino/webtorrent-viewer" target="_blank" rel="noopener"><i class="bi bi-code-slash me-2"></i><span data-i18n="about_source">This viewer's source</span></a>
+    </div>
+    <div class="card-footer d-flex align-items-center gap-2">
+      <!-- Filled from the footer's own span, so the deploy job's sed still has
+           exactly one string to stamp. -->
+      <span class="small muted"><span data-i18n="about_version">Viewer version</span> <code id="about-version">…</code></span>
+      <button id="about-close" class="btn btn-outline-secondary btn-sm ms-auto" data-i18n="btn_close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings: the family's dialog, carrying the one setting this page has. -->
+<div id="settings-overlay" class="d-none" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1050;display:flex;align-items:center;justify-content:center;padding:1rem;">
+  <div class="card" style="width:100%;max-width:420px;">
+    <div class="card-header d-flex align-items-center gap-2">
+      <h2 class="card-title mb-0 fs-6"><i class="bi bi-gear me-1"></i> <span data-i18n="settings_title">Settings</span></h2>
+    </div>
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-2">
+        <label class="small muted mb-0" data-i18n="settings_lang">Language</label>
+        <span id="lang-slot"></span>
+      </div>
+    </div>
+    <div class="card-footer d-flex justify-content-end gap-2">
+      <button id="settings-close" class="btn btn-outline-secondary btn-sm" data-i18n="btn_close">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="i18n.js"></script>
+<script src="i18n-vwr-en.js"></script>
+<script src="i18n-vwr-es.js"></script>
+<script src="i18n-vwr-fr.js"></script>
+<script src="i18n-vwr-de.js"></script>
+<script src="i18n-vwr-it.js"></script>
+<script src="i18n-vwr-nl.js"></script>
+<script src="i18n-vwr-pl.js"></script>
+<script src="i18n-vwr-pt.js"></script>
+<script src="i18n-vwr-tr.js"></script>
+<script src="i18n-vwr-uk.js"></script>
+<script src="i18n-vwr-ru.js"></script>
+<script src="i18n-vwr-ar.js"></script>
+<script src="i18n-vwr-zh-CN.js"></script>
+<script src="i18n-vwr-ja.js"></script>
+<script src="i18n-vwr-ko.js"></script>
 <script src="share.js"></script>
 </body>
 </html>

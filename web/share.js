@@ -61,10 +61,10 @@ keyInput.addEventListener('input', () => {
   const valid = shareKey.length >= 8;
   btn.disabled = !valid;
   chkeyBtn.classList.toggle('d-none', !valid);
-  keyHint.textContent = valid ? '' : shareKey.length ? 'Key too short (min 8 characters)' : 'Enter a key to connect';
+  keyHint.textContent = valid ? '' : I18N.t(shareKey.length ? 'key_hint_short' : 'key_hint_enter');
   if (valid) {
     location.replace('#key=' + encodeURIComponent(shareKey));
-    setStatus('Ready');
+    setStatus('st_ready');
   }
 });
 
@@ -76,12 +76,24 @@ function changeKey() {
   keyInput.focus();
   btn.disabled = true;
   chkeyBtn.classList.add('d-none');
-  keyHint.textContent = 'Enter a key to connect';
+  keyHint.textContent = I18N.t('key_hint_enter');
   location.replace('#');
-  setStatus('Ready');
+  setStatus('st_ready');
 }
 
-function setStatus(text, variant = 'secondary', spin = false) {
+let statusNow = { key: 'st_ready', params: null, variant: 'secondary', spin: false };
+
+function setStatus(key, variant = 'secondary', spin = false, params = null) {
+  statusNow = { key, params, variant, spin };
+  renderStatus();
+}
+
+function renderStatus() {
+  const { key, params, variant, spin } = statusNow;
+  // A browser could report an ICE state we have no name for; show it as it
+  // came rather than printing the key we failed to find.
+  let text = I18N.t(key, params || undefined);
+  if (text === key && key.startsWith('ice_')) text = key.slice(4);
   dbg('status:', text);
   st.innerHTML = spin
     ? `<span class="spinner-border spinner-border-sm me-1" role="status"></span>${text}`
@@ -179,10 +191,10 @@ function randomId(len) {
 }
 
 async function start() {
-  btn.innerHTML = '<i class="bi bi-stop-fill"></i> Disconnect';
+  btn.innerHTML = '<i class="bi bi-stop-fill"></i> ' + I18N.t('btn_disconnect');
   btn.classList.replace('btn-outline-thingino', 'btn-outline-danger');
   document.getElementById('stream').disabled = true;
-  setStatus('Computing share key…', 'secondary', true);
+  setStatus('st_computing', 'secondary', true);
   const infoHash = await computeInfoHash();
   const peerId   = randomId(20);
   const offerId  = randomId(10);
@@ -221,7 +233,7 @@ async function start() {
   pc.oniceconnectionstatechange = () => {
     const state = pc.iceConnectionState;
     dbg('ICE state:', state);
-    setStatus(state, state === 'connected' || state === 'completed' ? 'success' : 'secondary');
+    setStatus('ice_' + state, state === 'connected' || state === 'completed' ? 'success' : 'secondary');
     if (state === 'connected' || state === 'completed') {
       muteBtn.classList.remove('d-none');
       startStats();
@@ -236,7 +248,7 @@ async function start() {
 
   pc.onsignalingstatechange = () => { dbg('signaling:', pc.signalingState); };
 
-  setStatus('Gathering ICE candidates…', 'secondary', true);
+  setStatus('st_gathering', 'secondary', true);
   const offer = await pc.createOffer();
   dbgSdp('Local offer', offer.sdp);
   await pc.setLocalDescription(offer);
@@ -249,7 +261,7 @@ async function start() {
 
   let connected = false;
   for (let attempt = 1; attempt <= 3 && !connected; attempt++) {
-    setStatus(`Connecting to tracker (attempt ${attempt}/3)…`, 'secondary', true);
+    setStatus('st_tracker_attempt', 'secondary', true, { n: attempt });
     for (const tracker of TRACKERS) {
       dbg('trying tracker:', tracker);
       try {
@@ -269,11 +281,11 @@ async function start() {
     }
   }
   if (!connected) {
-    setStatus('Failed to connect to tracker', 'danger');
+    setStatus('st_tracker_failed', 'danger');
     stop(); return;
   }
 
-  setStatus('Waiting for camera…', 'warning', true);
+  setStatus('st_waiting', 'warning', true);
 
   ws.onmessage = async e => {
     let msg;
@@ -283,13 +295,13 @@ async function start() {
       dbgSdp('Remote answer', msg.answer.sdp);
       await pc.setRemoteDescription({ type: 'answer', sdp: msg.answer.sdp });
       if (/a=(sendrecv|recvonly)/.test(msg.answer.sdp)) { dbg('backchannel audio available'); talkBtn.classList.remove('d-none'); }
-      setStatus('Connecting…', 'secondary', true);
+      setStatus('st_connecting', 'secondary', true);
     }
   };
   ws.onclose = () => {
     dbg('tracker WebSocket closed');
     if (pc && pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') {
-      setStatus('Tracker disconnected', 'warning');
+      setStatus('st_tracker_gone', 'warning');
       stop();
     }
   };
@@ -312,12 +324,12 @@ function stop() {
   ws?.close(); ws = null;
   pc?.close(); pc = null;
   v.srcObject = null;
-  btn.innerHTML = '<i class="bi bi-play-fill"></i> Connect';
+  btn.innerHTML = '<i class="bi bi-play-fill"></i> ' + I18N.t('btn_connect');
   btn.classList.replace('btn-outline-danger', 'btn-outline-thingino');
   muteBtn.classList.add('d-none');
   talkBtn.classList.add('d-none');
   document.getElementById('stream').disabled = false;
-  if (!st.className.includes('danger')) setStatus('Disconnected');
+  if (!st.className.includes('danger')) setStatus('st_disconnected');
 }
 
 function toggle() { pc ? stop() : start(); }
@@ -325,8 +337,8 @@ function toggle() { pc ? stop() : start(); }
 function toggleMute() {
   v.muted = !v.muted;
   muteBtn.innerHTML = v.muted
-    ? '<i class="bi bi-volume-mute-fill"></i> Unmute'
-    : '<i class="bi bi-volume-up-fill"></i> Mute';
+    ? '<i class="bi bi-volume-mute-fill"></i> ' + I18N.t('btn_unmute')
+    : '<i class="bi bi-volume-up-fill"></i> ' + I18N.t('btn_mute');
 }
 
 async function toggleTalk() {
@@ -339,11 +351,11 @@ async function toggleTalk() {
     const txcv  = pc.getTransceivers().find(t => t.receiver.track?.kind === 'audio');
     if (txcv) { txcv.sender.replaceTrack(track); micSender = txcv.sender; }
     else micSender = pc.addTrack(track, micStream);
-    talkBtn.innerHTML = '<i class="bi bi-mic-mute-fill"></i> Stop Talk';
+    talkBtn.innerHTML = '<i class="bi bi-mic-mute-fill"></i> ' + I18N.t('btn_stop_talk');
     talkBtn.classList.replace('btn-outline-secondary', 'btn-danger');
   } catch (e) {
     dbg('mic error:', e);
-    setStatus('Mic: ' + e.message, 'danger');
+    setStatus('st_mic_error', 'danger', false, { msg: e.message });
   }
 }
 
@@ -351,9 +363,30 @@ function stopTalk() {
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; dbg('mic stopped'); }
   if (micSender && pc) { try { micSender.replaceTrack(null); } catch (e) {} }
   micSender = null;
-  talkBtn.innerHTML = '<i class="bi bi-mic-fill"></i> Talk';
+  talkBtn.innerHTML = '<i class="bi bi-mic-fill"></i> ' + I18N.t('btn_talk');
   talkBtn.classList.replace('btn-danger', 'btn-outline-secondary');
 }
+
+/* About: a plain show/hide of static markup, dismissed by either close control,
+ * a click on the backdrop, or Escape. The version comes off the footer's own
+ * span rather than a second literal, so the deploy job's sed keeps having one
+ * string to stamp. */
+const aboutOverlay = document.getElementById('about-overlay');
+const showAbout = on => aboutOverlay.classList.toggle('d-none', !on);
+document.getElementById('btn-about').addEventListener('click', () => {
+  document.getElementById('about-version').textContent =
+    document.getElementById('version-num').textContent;
+  showAbout(true);
+});
+document.getElementById('about-close').addEventListener('click', () => showAbout(false));
+const settingsOverlay = document.getElementById('settings-overlay');
+const showSettings = on => settingsOverlay.classList.toggle('d-none', !on);
+document.getElementById('settings-btn').addEventListener('click', () => showSettings(true));
+document.getElementById('settings-close').addEventListener('click', () => showSettings(false));
+settingsOverlay.addEventListener('click', e => { if (e.target === settingsOverlay) showSettings(false); });
+document.getElementById('about-close-x').addEventListener('click', () => showAbout(false));
+aboutOverlay.addEventListener('click', e => { if (e.target === aboutOverlay) showAbout(false); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; showAbout(false); showSettings(false); });
 
 /* The onclick= attributes from the inline-script days, as listeners, so the
  * page can carry script-src 'self'. */
@@ -361,5 +394,25 @@ btn.addEventListener('click', toggle);
 muteBtn.addEventListener('click', toggleMute);
 talkBtn.addEventListener('click', toggleTalk);
 chkeyBtn.addEventListener('click', changeKey);
+
+I18N.apply();
+I18N.selector('lang-slot');
+renderStatus();
+window.addEventListener('i18nchange', () => {
+  I18N.apply();
+  renderStatus();
+  // Re-label the controls this file writes; apply() only reaches the markup.
+  btn.innerHTML = pc
+    ? '<i class="bi bi-stop-fill"></i> ' + I18N.t('btn_disconnect')
+    : '<i class="bi bi-play-fill"></i> ' + I18N.t('btn_connect');
+  muteBtn.innerHTML = v.muted
+    ? '<i class="bi bi-volume-mute-fill"></i> ' + I18N.t('btn_unmute')
+    : '<i class="bi bi-volume-up-fill"></i> ' + I18N.t('btn_mute');
+  talkBtn.innerHTML = micStream
+    ? '<i class="bi bi-mic-mute-fill"></i> ' + I18N.t('btn_stop_talk')
+    : '<i class="bi bi-mic-fill"></i> ' + I18N.t('btn_talk');
+  if (!shareKey) keyHint.textContent = I18N.t('key_hint_enter');
+  else if (shareKey.length < 8) keyHint.textContent = I18N.t('key_hint_short');
+});
 
 window.addEventListener('beforeunload', () => { if (pc) stop(); });
