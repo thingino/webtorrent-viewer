@@ -183,6 +183,25 @@ async function computeInfoHash() {
   return ih;
 }
 
+/* The tracker relays offers and answers and could forge either, so each SDP
+ * ends with a=x-raptor-auth:<hex>, the HMAC-SHA256 keyed with the share key
+ * over "<offer|answer>\n" + hex(offer_id) + "\n" + the SDP without that line.
+ * The camera checks ours and signs its answer the same way. */
+async function authTag(dir, offerIdHex, sdp) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(shareKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(dir + '\n' + offerIdHex + '\n' + sdp));
+  return Array.from(new Uint8Array(mac), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* The answer without its auth line, or null when the line is missing or wrong */
+async function verifiedAnswer(offerIdHex, sdp) {
+  const m = sdp.match(/a=x-raptor-auth:([0-9a-f]{64})\r\n/);
+  if (!m) return null;
+  const rest = sdp.slice(0, m.index) + sdp.slice(m.index + m[0].length);
+  return m[1] === await authTag('answer', offerIdHex, rest) ? rest : null;
+}
+
 function randomId(len) {
   const cs    = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const limit = 256 - 256 % cs.length; // reject threshold to eliminate modulo bias
@@ -299,9 +318,11 @@ async function start() {
     try { msg = JSON.parse(e.data); } catch { return; }
     dbg('tracker msg:', Object.keys(msg).join(','), msg.peer_id ? 'from:' + msg.peer_id.slice(0, 8) + '...' : '');
     if (msg.answer?.sdp && pc && msg.offer_id === offerId) {
-      dbgSdp('Remote answer', msg.answer.sdp);
-      await pc.setRemoteDescription({ type: 'answer', sdp: msg.answer.sdp });
-      if (/a=(sendrecv|recvonly)/.test(msg.answer.sdp)) { dbg('backchannel audio available'); talkBtn.classList.remove('d-none'); }
+      const sdp = await verifiedAnswer(hexOf(offerId), msg.answer.sdp);
+      if (!sdp) { dbg('answer dropped: not signed with the share key'); return; }
+      dbgSdp('Remote answer', sdp);
+      await pc.setRemoteDescription({ type: 'answer', sdp });
+      if (/a=(sendrecv|recvonly)/.test(sdp)) { dbg('backchannel audio available'); talkBtn.classList.remove('d-none'); }
       setStatus('st_connecting', 'secondary', true);
     }
   };
@@ -316,7 +337,8 @@ async function start() {
   const streamIdx   = document.getElementById('stream').value;
   // Trackers relay only an offer's type and sdp: the stream choice rides in the SDP
   const trimmed     = stripSdp(pc.localDescription.sdp).replace(/(\r\n)*$/, '\r\n');
-  const strippedSdp = trimmed + 'a=x-raptor-stream:' + streamIdx + '\r\n';
+  const unsigned    = trimmed + 'a=x-raptor-stream:' + streamIdx + '\r\n';
+  const strippedSdp = unsigned + 'a=x-raptor-auth:' + await authTag('offer', hexOf(offerId), unsigned) + '\r\n';
   if (DEBUG) { dbgSdp('Stripped offer (sent to tracker)', strippedSdp); dbg('stripped:', pc.localDescription.sdp.length, '->', strippedSdp.length, 'bytes'); }
   const announce = {
     action: 'announce', info_hash: infoHash, peer_id: peerId,
