@@ -168,12 +168,19 @@ function stripSdp(sdp) {
   return out.join('\r\n');
 }
 
+/* Trackers take info_hash, peer_id and offer_id as 20-byte binary strings,
+ * one character per byte. */
+const binStr = bytes => String.fromCharCode(...bytes);
+const hexOf  = bin => Array.from(bin, c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+
+/* SHA-256("raptor:" + key) cut to 20 bytes, as BEP 52 does for v2 info
+ * hashes in 20-byte fields; the camera derives the same. */
 async function computeInfoHash() {
   const data = new TextEncoder().encode('raptor:' + shareKey);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  const b64 = btoa(String.fromCharCode(...new Uint8Array(hash)));
-  dbg('info_hash:', b64.slice(0, 16) + '...');
-  return b64;
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  const ih = binStr(hash.subarray(0, 20));
+  dbg('info_hash:', hexOf(ih));
+  return ih;
 }
 
 function randomId(len) {
@@ -196,9 +203,9 @@ async function start() {
   document.getElementById('stream').disabled = true;
   setStatus('st_computing', 'secondary', true);
   const infoHash = await computeInfoHash();
-  const peerId   = randomId(20);
-  const offerId  = randomId(10);
-  dbg('peerId:', peerId, 'offerId:', offerId);
+  const peerId   = '-RV0001-' + randomId(12); // Azureus-style client tag
+  const offerId  = binStr(crypto.getRandomValues(new Uint8Array(20)));
+  dbg('peerId:', peerId, 'offerId:', hexOf(offerId));
 
   dbg('creating PeerConnection (WebTorrent relay)');
   pc = new RTCPeerConnection({
@@ -291,7 +298,7 @@ async function start() {
     let msg;
     try { msg = JSON.parse(e.data); } catch { return; }
     dbg('tracker msg:', Object.keys(msg).join(','), msg.peer_id ? 'from:' + msg.peer_id.slice(0, 8) + '...' : '');
-    if (msg.answer?.sdp && pc) {
+    if (msg.answer?.sdp && pc && msg.offer_id === offerId) {
       dbgSdp('Remote answer', msg.answer.sdp);
       await pc.setRemoteDescription({ type: 'answer', sdp: msg.answer.sdp });
       if (/a=(sendrecv|recvonly)/.test(msg.answer.sdp)) { dbg('backchannel audio available'); talkBtn.classList.remove('d-none'); }
@@ -306,15 +313,17 @@ async function start() {
     }
   };
 
-  const strippedSdp = stripSdp(pc.localDescription.sdp);
-  if (DEBUG) { dbgSdp('Stripped offer (sent to tracker)', strippedSdp); dbg('stripped:', pc.localDescription.sdp.length, '->', strippedSdp.length, 'bytes'); }
   const streamIdx   = document.getElementById('stream').value;
+  // Trackers relay only an offer's type and sdp: the stream choice rides in the SDP
+  const trimmed     = stripSdp(pc.localDescription.sdp).replace(/(\r\n)*$/, '\r\n');
+  const strippedSdp = trimmed + 'a=x-raptor-stream:' + streamIdx + '\r\n';
+  if (DEBUG) { dbgSdp('Stripped offer (sent to tracker)', strippedSdp); dbg('stripped:', pc.localDescription.sdp.length, '->', strippedSdp.length, 'bytes'); }
   const announce = {
     action: 'announce', info_hash: infoHash, peer_id: peerId,
     numwant: 1, uploaded: 0, downloaded: 0, left: 1,
-    offers: [{ offer_id: 's' + streamIdx + '_' + offerId, offer: { type: 'offer', sdp: strippedSdp } }]
+    offers: [{ offer_id: offerId, offer: { type: 'offer', sdp: strippedSdp } }]
   };
-  dbg('announce: stream=' + streamIdx, 'offer_id=' + announce.offers[0].offer_id);
+  dbg('announce: stream=' + streamIdx, 'offer_id=' + hexOf(offerId));
   ws.send(JSON.stringify(announce));
 }
 
